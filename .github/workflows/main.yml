@@ -1,0 +1,40 @@
+name: RDP
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 360
+    steps:
+      - name: Enable RDP
+        env:
+          RDP_PASSWORD: ${{ secrets.RDP_PASSWORD }}
+        run: |
+          if ([string]::IsNullOrEmpty($env:RDP_PASSWORD)) { throw "RDP_PASSWORD secret missing" }
+          Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server' -Name "fDenyTSConnections" -Value 0
+          Enable-NetFirewallRule -DisplayGroup "Remote Desktop"
+          $secPass = ConvertTo-SecureString -String $env:RDP_PASSWORD -AsPlainText -Force
+          New-LocalUser -Name "rdp" -Password $secPass -FullName "RDP User" -PasswordNeverExpires -ErrorAction Stop
+          Add-LocalGroupMember -Group "Administrators" -Member "rdp" -ErrorAction Stop
+          Write-Host "User created: rdp"
+
+      - name: Install and Connect Tailscale
+        env:
+          TS_AUTHKEY: ${{ secrets.TAILSCALE_AUTH_KEY }}
+        run: |
+          Invoke-WebRequest -Uri "https://pkgs.tailscale.com/stable/tailscale-setup-latest-amd64.msi" -OutFile "tailscale.msi"
+          Start-Process msiexec.exe -ArgumentList "/i tailscale.msi /quiet /norestart" -Wait
+          & "C:\Program Files\Tailscale\tailscale.exe" up --authkey=$env:TS_AUTHKEY --hostname=github-rdp
+          Start-Sleep -Seconds 5
+          Write-Host "Tailscale IP:"
+          & "C:\Program Files\Tailscale\tailscale.exe" ip -4
+
+      - name: Keep Alive (about 5h50m)
+        run: |
+          $end = (Get-Date).AddMinutes(350)
+          while ((Get-Date) -lt $end) {
+            if (Test-Path "C:\stop.txt") { Write-Host "stop.txt found, exiting"; break }
+            Start-Sleep -Seconds 30
+          }
