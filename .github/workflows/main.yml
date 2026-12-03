@@ -10,13 +10,14 @@ jobs:
     steps:
       - name: Enable RDP
         run: |
-          $pass = "Codzila@Rdp2026#Xk9"
+          $pass = "Vortex#94mQ2p"
           Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server' -Name "fDenyTSConnections" -Value 0
           Enable-NetFirewallRule -DisplayGroup "Remote Desktop"
           $secPass = ConvertTo-SecureString -String $pass -AsPlainText -Force
           New-LocalUser -Name "rdp" -Password $secPass -FullName "RDP User" -PasswordNeverExpires -ErrorAction Stop
           Add-LocalGroupMember -Group "Administrators" -Member "rdp" -ErrorAction Stop
           Write-Host "User created: rdp"
+          Write-Host "Password: $pass"
 
       - name: Install and Connect Tailscale
         env:
